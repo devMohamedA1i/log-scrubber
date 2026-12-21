@@ -7,16 +7,28 @@ import json
 import re
 
 BEARER = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,}", re.I)
-COOKIE_PAIR = re.compile(r"\b(session|token|auth|refresh_token)=[^;\s]+", re.I)
+BASIC = re.compile(r"\bBasic\s+[A-Za-z0-9+/=]{6,}", re.I)
+COOKIE_PAIR = re.compile(
+    r"\b(session|token|auth|refresh_token|access_token|api_key|apikey|password|secret)=[^;\s&\"']+",
+    re.I,
+)
 CARD = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 SENSITIVE_KEYS = {
     "password",
+    "passwd",
+    "pwd",
     "secret",
+    "client_secret",
+    "private_key",
     "token",
+    "access_token",
+    "refresh_token",
+    "auth_token",
     "authorization",
     "cookie",
     "set-cookie",
+    "session_id",
     "api_key",
     "apikey",
     "x-api-key",
@@ -40,6 +52,7 @@ def _valid_card(value):
 
 def scrub_string(text):
     out = BEARER.sub("Bearer [REDACTED]", str(text))
+    out = BASIC.sub("Basic [REDACTED]", out)
     out = COOKIE_PAIR.sub(lambda m: f"{m.group(1)}=[REDACTED]", out)
 
     def card_repl(match):
@@ -61,6 +74,8 @@ def scrub_value(value, extra_keys=()):
         return result
     if isinstance(value, list):
         return [scrub_value(item, extra_keys) for item in value]
+    if isinstance(value, tuple):
+        return tuple(scrub_value(item, extra_keys) for item in value)
     if isinstance(value, str):
         return scrub_string(value)
     return copy.deepcopy(value)
